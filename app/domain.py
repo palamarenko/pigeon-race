@@ -177,14 +177,25 @@ def map_timers(loft_ids: set[str], arrivals: list[dict], owners: dict[str, str],
         owner = owners.get(str(event["ring"]))
         if owner is not None:
             votes[timer_id][entry_loft[owner]] += 1
-    mapping = {}
-    for timer_id in timers:
-        if timer_id in loft_ids:
-            mapping[timer_id] = timer_id
+    mapping = {t: t for t in timers if t in loft_ids}
+    taken = set(mapping.values())
+    # One timer per loft: assign the strongest (timer, loft) pairs first, so a
+    # timer with few visits cannot claim a loft that its own timer clearly owns.
+    pairs = sorted(
+        ((n, t, l) for t in timers - mapping.keys() for l, n in votes[t].items()),
+        key=lambda p: (-p[0], p[1], p[2]),
+    )
+    blocked: set[str] = set()
+    for i, (n, timer_id, loft_id) in enumerate(pairs):
+        if timer_id in mapping or timer_id in blocked or loft_id in taken or loft_id in blocked:
             continue
-        ranked = votes[timer_id].most_common(2)
-        if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
-            mapping[timer_id] = ranked[0][0]
+        rivals = [p for p in pairs[i + 1:] if p[0] == n and p[1] not in mapping
+                  and p[2] not in taken and (p[1] == timer_id or p[2] == loft_id)]
+        if rivals:  # a tie we cannot break: leave both unmapped
+            blocked |= {timer_id, loft_id}
+            continue
+        mapping[timer_id] = loft_id
+        taken.add(loft_id)
     return mapping
 
 

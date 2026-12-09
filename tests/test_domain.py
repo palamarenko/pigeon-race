@@ -241,6 +241,24 @@ def test_timer_ids_that_are_not_loft_ids_are_inferred():  # A6
     ]
 
 
+def test_timer_with_one_visitor_and_one_own_bird():  # A6: found by the generator, seed 149
+    events = [
+        race(),
+        arrival("T-a", 1, "UA-2", "2026-06-01T07:30:00Z"),  # neighbour visits first
+        arrival("T-a", 2, "UA-1", "2026-06-01T08:00:00Z"),  # 1:1 tie inside T-a
+        arrival("T-b", 1, "UA-2", "2026-06-01T06:00:00Z"),
+        arrival("T-b", 2, "UA-2", "2026-06-01T08:00:00Z"),  # T-b clearly owns L2
+    ]
+    assert compute_race(events, "R1").timer_loft == {"T-a": "L1", "T-b": "L2"}
+
+
+def test_unbreakable_tie_leaves_timer_unmapped():  # A6
+    events = [race(),
+              arrival("T-a", 1, "UA-1", "2026-06-01T08:00:00Z"),
+              arrival("T-a", 2, "UA-2", "2026-06-01T08:00:00Z")]
+    assert compute_race(events, "R1").timer_loft == {}
+
+
 def test_missing_distance_is_not_a_result():
     events = [race(distances={"L2": 90000}), arrival("L1", 1, "UA-1", "2026-06-01T08:00:00Z")]
     assert results(events) == []
