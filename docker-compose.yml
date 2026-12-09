@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:17-alpine          # official, multi-arch
+    environment:
+      POSTGRES_USER: pigeons
+      POSTGRES_PASSWORD: pigeons       # local-only default, not a secret (SECURITY.md)
+      POSTGRES_DB: pigeons
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # survives `docker compose down` (not `down -v`)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pigeons -d pigeons"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    # no `ports:` — the database is reachable only inside the compose network
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://pigeons:pigeons@db:5432/pigeons
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  simulator:
+    build: .
+    command: ["python", "-m", "simulator.run"]
+    environment:
+      APP_URL: http://app:8000
+      SIM_INTERVAL_SECONDS: "20"       # a new simulated race this often
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
